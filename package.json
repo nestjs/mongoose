@@ -48,7 +48,7 @@
     "@types/node": "24.19.4",
     "husky": "9.1.7",
     "lint-staged": "17.6.3",
-    "mongoose": "9.13.1",
+    "mongoose": "9.13.2",
     "oxlint": "1.96.0",
     "prettier": "3.10.1",
     "reflect-metadata": "0.2.2",
