@@ -12,6 +12,8 @@ export class VirtualsFactory {
     schema: mongoose.Schema<TClass>,
   ): void {
     let parent = target;
+    // A child class can redefine a virtual of its parent: the child's one wins.
+    const defined = new Set<string>();
 
     while (!isUndefined(parent.prototype)) {
       if (parent === Function.prototype) {
@@ -20,6 +22,11 @@ export class VirtualsFactory {
       const virtuals = TypeMetadataStorage.getVirtualsMetadataByTarget(parent);
 
       virtuals.forEach(({ options, name, getter, setter }) => {
+        if (defined.has(name)) {
+          return;
+        }
+        defined.add(name);
+
         const virtual = schema.virtual(name, options);
 
         if (getter) {

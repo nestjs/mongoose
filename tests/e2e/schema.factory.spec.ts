@@ -116,4 +116,36 @@ describe('SchemaFactory', () => {
     expect(virtuals.virtualPropsWithOptions).toBeDefined();
     expect(virtuals.virtualPropsWithGetterSetterFunctions).toBeDefined();
   });
+
+  it('should use the virtual of the child class when it redefines one of its parent', () => {
+    @Schema()
+    class ParentClass {
+      @Prop()
+      name: string;
+
+      @Virtual({
+        get: function (this: ParentClass) {
+          return `parent ${this.name}`;
+        },
+      })
+      label: string;
+    }
+
+    @Schema()
+    class ChildClass extends ParentClass {
+      @Virtual({
+        get: function (this: ChildClass) {
+          return `child ${this.name}`;
+        },
+      })
+      declare label: string;
+    }
+
+    const schema = SchemaFactory.createForClass(ChildClass) as any;
+
+    expect(schema.virtuals.label.getters).toHaveLength(1);
+    expect(schema.virtuals.label.applyGetters(undefined, { name: 'Rex' })).toBe(
+      'child Rex',
+    );
+  });
 });
