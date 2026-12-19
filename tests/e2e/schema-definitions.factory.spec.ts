@@ -195,6 +195,104 @@ describe('DefinitionsFactory', () => {
     });
   });
 
+  it('should resolve a class reference passed as the "of" option of a map', () => {
+    @Schema()
+    class MapHostClass {
+      @Prop({ type: Map, of: ChildClass })
+      children: Map<string, ChildClass>;
+    }
+
+    const definition = DefinitionsFactory.createForClass(MapHostClass);
+    const { of } = definition.children as { of: mongoose.Schema };
+
+    expect(of).toBeInstanceOf(mongoose.Schema);
+    expect(of.path('id').instance).toBe('Number');
+    expect(of.path('name').instance).toBe('String');
+
+    const schema = new mongoose.Schema(definition);
+    expect(schema.path('children').instance).toBe('Map');
+    expect(schema.path('children.$*').instance).toBe('Embedded');
+  });
+
+  it('should resolve a class reference nested in the "of" option of a map', () => {
+    @Schema()
+    class MapHostClass {
+      @Prop({ type: Map, of: [ChildClass] })
+      lists: Map<string, ChildClass[]>;
+
+      @Prop({ type: Map, of: { type: ChildClass, required: true } })
+      children: Map<string, ChildClass>;
+
+      @Prop({ type: Map, of: { type: Map, of: ChildClass } })
+      groups: Map<string, Map<string, ChildClass>>;
+    }
+
+    const schema = new mongoose.Schema(
+      DefinitionsFactory.createForClass(MapHostClass),
+    );
+
+    expect(schema.path('lists.$*').instance).toBe('Array');
+    expect(schema.path('lists.$*').schema.path('id').instance).toBe('Number');
+    expect(schema.path('children.$*').instance).toBe('Embedded');
+    expect(schema.path('children.$*').isRequired).toBe(true);
+    expect(schema.path('groups.$*').instance).toBe('Map');
+    expect(schema.path('groups.$*.$*').instance).toBe('Embedded');
+  });
+
+  it('should resolve a class with a "type" property passed as the "of" option of a map', () => {
+    @Schema()
+    class TypedChildClass {
+      @Prop()
+      type: string;
+
+      @Prop()
+      amount: number;
+    }
+
+    @Schema()
+    class MapHostClass {
+      @Prop({ type: Map, of: TypedChildClass })
+      children: Map<string, TypedChildClass>;
+    }
+
+    const schema = new mongoose.Schema(
+      DefinitionsFactory.createForClass(MapHostClass),
+    );
+
+    expect(schema.path('children.$*').instance).toBe('Embedded');
+    expect(schema.path('children.$*').schema.path('type').instance).toBe(
+      'String',
+    );
+    expect(schema.path('children.$*').schema.path('amount').instance).toBe(
+      'Number',
+    );
+  });
+
+  it('should leave the "of" option of a map as is when it is not a schema class', () => {
+    @Schema()
+    class MapHostClass {
+      @Prop({ type: Map, of: mongoose.Types.ObjectId })
+      ids: Map<string, mongoose.Types.ObjectId>;
+
+      @Prop({ type: Map, of: [mongoose.Types.Decimal128] })
+      amounts: Map<string, mongoose.Types.Decimal128[]>;
+
+      @Prop({ type: Map, of: String })
+      labels: Map<string, string>;
+    }
+
+    const definition = DefinitionsFactory.createForClass(MapHostClass);
+
+    expect(definition).toEqual({
+      ids: { type: Map, of: mongoose.Types.ObjectId },
+      amounts: { type: Map, of: [mongoose.Types.Decimal128] },
+      labels: { type: Map, of: String },
+    });
+    const schema = new mongoose.Schema(definition);
+    expect(schema.path('ids.$*').instance).toBe('ObjectId');
+    expect(schema.path('labels.$*').instance).toBe('String');
+  });
+
   it('should throw an error when type is ambiguous', () => {
     try {
       class AmbiguousField {
