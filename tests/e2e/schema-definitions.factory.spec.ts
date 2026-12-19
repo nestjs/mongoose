@@ -195,6 +195,27 @@ describe('DefinitionsFactory', () => {
     });
   });
 
+  it('should resolve a class reference passed as the "of" option of a map', () => {
+    @Schema()
+    class MapHostClass {
+      @Prop({ type: Map, of: ChildClass })
+      children: Map<string, ChildClass>;
+    }
+
+    const definition = DefinitionsFactory.createForClass(MapHostClass);
+
+    expect(definition).toEqual({
+      children: {
+        type: Map,
+        of: {
+          id: { type: Number },
+          name: { type: String },
+        },
+      },
+    });
+    expect(() => new mongoose.Schema(definition)).not.toThrow();
+  });
+
   it('should throw an error when type is ambiguous', () => {
     try {
       class AmbiguousField {

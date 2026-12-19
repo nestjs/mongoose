@@ -89,6 +89,12 @@ export class DefinitionsFactory {
         typeof optionsOrType.type[0] === 'function')
     ) {
       optionsOrType.type = this.inspectTypeDefinition(optionsOrType.type);
+      if (optionsOrType.of && typeof optionsOrType.of !== 'string') {
+        // The values of a map can be a class too: `{ type: Map, of: ChildClass }`
+        optionsOrType.of = this.inspectTypeDefinition(
+          optionsOrType.of as any,
+        ) as any;
+      }
       return optionsOrType;
     } else if (Array.isArray(optionsOrType)) {
       return optionsOrType.length > 0
