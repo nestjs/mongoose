@@ -232,7 +232,7 @@ describe('DefinitionsFactory', () => {
     );
 
     expect(schema.path('lists.$*').instance).toBe('Array');
-    expect(schema.path('lists.$*').schema.path('id').instance).toBe('Number');
+    expect(schema.path('lists.$*').schema!.path('id').instance).toBe('Number');
     expect(schema.path('children.$*').instance).toBe('Embedded');
     expect(schema.path('children.$*').isRequired).toBe(true);
     expect(schema.path('groups.$*').instance).toBe('Map');
@@ -260,10 +260,10 @@ describe('DefinitionsFactory', () => {
     );
 
     expect(schema.path('children.$*').instance).toBe('Embedded');
-    expect(schema.path('children.$*').schema.path('type').instance).toBe(
+    expect(schema.path('children.$*').schema!.path('type').instance).toBe(
       'String',
     );
-    expect(schema.path('children.$*').schema.path('amount').instance).toBe(
+    expect(schema.path('children.$*').schema!.path('amount').instance).toBe(
       'Number',
     );
   });
