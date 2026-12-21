@@ -116,4 +116,94 @@ describe('SchemaFactory', () => {
     expect(virtuals.virtualPropsWithOptions).toBeDefined();
     expect(virtuals.virtualPropsWithGetterSetterFunctions).toBeDefined();
   });
+
+  it('should use the virtual of the child class when it redefines one of its parent', () => {
+    @Schema()
+    class ParentClass {
+      @Prop()
+      name: string;
+
+      @Virtual({
+        get: function (this: ParentClass) {
+          return `parent ${this.name}`;
+        },
+      })
+      label: string;
+    }
+
+    @Schema()
+    class ChildClass extends ParentClass {
+      @Virtual({
+        get: function (this: ChildClass) {
+          return `child ${this.name}`;
+        },
+      })
+      declare label: string;
+    }
+
+    const schema = SchemaFactory.createForClass(ChildClass) as any;
+
+    expect(schema.virtuals.label.getters).toHaveLength(1);
+    expect(schema.virtuals.label.applyGetters(undefined, { name: 'Rex' })).toBe(
+      'child Rex',
+    );
+  });
+
+  it('should keep the getter or setter of the parent class when the child class does not define one', () => {
+    const parentSetter = vi.fn();
+
+    @Schema()
+    class ParentClass {
+      @Prop()
+      name: string;
+
+      @Virtual({ set: parentSetter })
+      label: string;
+    }
+
+    @Schema()
+    class ChildClass extends ParentClass {
+      @Virtual({
+        get: function (this: ChildClass) {
+          return `child ${this.name}`;
+        },
+      })
+      declare label: string;
+    }
+
+    const schema = SchemaFactory.createForClass(ChildClass) as any;
+
+    expect(schema.virtuals.label.setters).toEqual([parentSetter]);
+    expect(schema.virtuals.label.applyGetters(undefined, { name: 'Rex' })).toBe(
+      'child Rex',
+    );
+  });
+
+  it('should use the populate options of the child class when it redefines a virtual of its parent', () => {
+    @Schema()
+    class ParentClass {
+      @Virtual({
+        options: { ref: 'Parent', localField: 'a', foreignField: 'b' },
+      })
+      related: unknown;
+    }
+
+    @Schema()
+    class ChildClass extends ParentClass {
+      @Virtual({
+        options: { ref: 'Child', localField: 'c', foreignField: 'd' },
+      })
+      declare related: unknown;
+    }
+
+    const schema = SchemaFactory.createForClass(ChildClass) as any;
+
+    expect(schema.virtuals.related.options).toEqual(
+      expect.objectContaining({
+        ref: 'Child',
+        localField: 'c',
+        foreignField: 'd',
+      }),
+    );
+  });
 });
