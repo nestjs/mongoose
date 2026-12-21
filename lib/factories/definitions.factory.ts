@@ -89,6 +89,9 @@ export class DefinitionsFactory {
         typeof optionsOrType.type[0] === 'function')
     ) {
       optionsOrType.type = this.inspectTypeDefinition(optionsOrType.type);
+      if (optionsOrType.of) {
+        optionsOrType.of = this.inspectMapValueType(optionsOrType.of) as any;
+      }
       return optionsOrType;
     } else if (Array.isArray(optionsOrType)) {
       return optionsOrType.length > 0
@@ -96,6 +99,38 @@ export class DefinitionsFactory {
         : (optionsOrType as any);
     }
     return optionsOrType;
+  }
+
+  /**
+   * The values of a map can be a schema class too: `{ type: Map, of: ChildClass }`.
+   * Only classes decorated with `@Schema()` are resolved. Anything else, such as
+   * `Types.ObjectId`, is left for Mongoose to interpret.
+   */
+  private static inspectMapValueType(of: unknown): unknown {
+    if (typeof of === 'function') {
+      if (!TypeMetadataStorage.getSchemaMetadataByTarget(of as Type<unknown>)) {
+        return of;
+      }
+      const definition = this.inspectTypeDefinition(of);
+      // Always a schema, as Mongoose reads a plain object that has a "type"
+      // key (a class with a "type" property) as the options of a single type.
+      return definition instanceof mongoose.Schema
+        ? definition
+        : new mongoose.Schema(definition as mongoose.SchemaDefinition);
+    }
+    if (Array.isArray(of)) {
+      return of.map((item) => this.inspectMapValueType(item));
+    }
+    if (of && typeof of === 'object' && !(of instanceof mongoose.Schema)) {
+      const options = of as mongoose.SchemaTypeOptions<unknown>;
+      if (options.type) {
+        options.type = this.inspectMapValueType(options.type) as any;
+      }
+      if (options.of) {
+        options.of = this.inspectMapValueType(options.of) as any;
+      }
+    }
+    return of;
   }
 
   private static inspectRef(
