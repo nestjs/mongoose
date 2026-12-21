@@ -23,6 +23,9 @@
       "default": "./dist/index.js"
     }
   },
+  "files": [
+    "dist"
+  ],
   "scripts": {
     "lint": "oxlint --config oxlint.json lib/",
     "format": "prettier \"lib/**/*.ts\" --write",
