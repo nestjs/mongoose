@@ -90,8 +90,13 @@ export class DefinitionsFactory {
     ) {
       optionsOrType.type = this.inspectTypeDefinition(optionsOrType.type);
       if (optionsOrType.of) {
-        optionsOrType.of = this.inspectMapValueType(optionsOrType.of) as any;
+        optionsOrType.of = this.inspectNestedType(optionsOrType.of) as any;
       }
+      return optionsOrType;
+    } else if (Array.isArray(optionsOrType.type)) {
+      // The items are not a class but can hold one:
+      // `{ type: [{ type: ChildClass }] }` or `{ type: [[ChildClass]] }`
+      optionsOrType.type = this.inspectNestedType(optionsOrType.type) as any;
       return optionsOrType;
     } else if (Array.isArray(optionsOrType)) {
       return optionsOrType.length > 0
@@ -102,11 +107,13 @@ export class DefinitionsFactory {
   }
 
   /**
-   * The values of a map can be a schema class too: `{ type: Map, of: ChildClass }`.
+   * A schema class can also be the type of the values of a map
+   * (`{ type: Map, of: ChildClass }`) or sit deeper in an array
+   * (`{ type: [{ type: ChildClass }] }`).
    * Only classes decorated with `@Schema()` are resolved. Anything else, such as
    * `Types.ObjectId`, is left for Mongoose to interpret.
    */
-  private static inspectMapValueType(of: unknown): unknown {
+  private static inspectNestedType(of: unknown): unknown {
     if (typeof of === 'function') {
       if (!TypeMetadataStorage.getSchemaMetadataByTarget(of as Type<unknown>)) {
         return of;
@@ -119,15 +126,15 @@ export class DefinitionsFactory {
         : new mongoose.Schema(definition as mongoose.SchemaDefinition);
     }
     if (Array.isArray(of)) {
-      return of.map((item) => this.inspectMapValueType(item));
+      return of.map((item) => this.inspectNestedType(item));
     }
     if (of && typeof of === 'object' && !(of instanceof mongoose.Schema)) {
       const options = of as mongoose.SchemaTypeOptions<unknown>;
       if (options.type) {
-        options.type = this.inspectMapValueType(options.type) as any;
+        options.type = this.inspectNestedType(options.type) as any;
       }
       if (options.of) {
-        options.of = this.inspectMapValueType(options.of) as any;
+        options.of = this.inspectNestedType(options.of) as any;
       }
     }
     return of;
