@@ -293,6 +293,60 @@ describe('DefinitionsFactory', () => {
     expect(schema.path('labels.$*').instance).toBe('String');
   });
 
+  it('should resolve a class reference nested in the items of an array type', () => {
+    @Schema()
+    class ArrayHostClass {
+      @Prop({ type: [{ type: ChildClass, required: true }] })
+      children: ChildClass[];
+
+      @Prop({ type: [[ChildClass]] })
+      matrix: ChildClass[][];
+
+      @Prop({ type: [{ type: [ChildClass] }] })
+      groups: ChildClass[][];
+    }
+
+    const schema = new mongoose.Schema(
+      DefinitionsFactory.createForClass(ArrayHostClass),
+    );
+
+    expect(schema.path('children').instance).toBe('Array');
+    expect(schema.path('children').schema!.path('id').instance).toBe('Number');
+    expect(schema.path('children').schema!.path('name').instance).toBe(
+      'String',
+    );
+    expect(schema.path('matrix.$').instance).toBe('Array');
+    expect(schema.path('matrix.$').schema!.path('id').instance).toBe('Number');
+    expect(schema.path('groups.$').instance).toBe('Array');
+    expect(schema.path('groups.$').schema!.path('id').instance).toBe('Number');
+  });
+
+  it('should leave the items of an array type as is when they hold no schema class', () => {
+    @Schema()
+    class ArrayHostClass {
+      @Prop({ type: [{ type: mongoose.Types.ObjectId }] })
+      ids: mongoose.Types.ObjectId[];
+
+      @Prop({ type: [[mongoose.Types.Decimal128]] })
+      amounts: mongoose.Types.Decimal128[][];
+
+      @Prop({ type: [{ type: String, enum: ['a', 'b'] }] })
+      labels: string[];
+    }
+
+    const definition = DefinitionsFactory.createForClass(ArrayHostClass);
+
+    expect(definition).toEqual({
+      ids: { type: [{ type: mongoose.Types.ObjectId }] },
+      amounts: { type: [[mongoose.Types.Decimal128]] },
+      labels: { type: [{ type: String, enum: ['a', 'b'] }] },
+    });
+    const schema = new mongoose.Schema(definition);
+    expect(schema.path('ids.$').instance).toBe('ObjectId');
+    expect(schema.path('amounts.$.$').instance).toBe('Decimal128');
+    expect(schema.path('labels.$').instance).toBe('String');
+  });
+
   it('should throw an error when type is ambiguous', () => {
     try {
       class AmbiguousField {
