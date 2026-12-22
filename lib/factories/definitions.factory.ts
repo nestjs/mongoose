@@ -82,6 +82,11 @@ export class DefinitionsFactory {
           schemaMetadata.options,
         ) as mongoose.Schema;
       }
+      if ('type' in schemaDefinition) {
+        // Mongoose reads a plain object that has a "type" key as the options
+        // of a single type, so a class with a "type" property needs a schema.
+        return new mongoose.Schema(schemaDefinition) as mongoose.Schema;
+      }
       return schemaDefinition;
     } else if (
       typeof optionsOrType.type === 'function' ||
