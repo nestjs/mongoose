@@ -347,6 +347,32 @@ describe('DefinitionsFactory', () => {
     expect(schema.path('labels.$').instance).toBe('String');
   });
 
+  it('should not change an options object shared by several properties', () => {
+    const requiredOptions = { required: true };
+
+    @Schema()
+    class SharedOptionsClass {
+      @Prop(requiredOptions)
+      name: string;
+
+      @Prop(requiredOptions)
+      age: number;
+
+      @Prop(requiredOptions)
+      birthday: Date;
+    }
+
+    const schema = new mongoose.Schema(
+      DefinitionsFactory.createForClass(SharedOptionsClass),
+    );
+
+    expect(requiredOptions).toEqual({ required: true });
+    expect(schema.path('name').instance).toBe('String');
+    expect(schema.path('age').instance).toBe('Number');
+    expect(schema.path('birthday').instance).toBe('Date');
+    expect(schema.path('birthday').isRequired).toBe(true);
+  });
+
   it('should throw an error when type is ambiguous', () => {
     try {
       class AmbiguousField {

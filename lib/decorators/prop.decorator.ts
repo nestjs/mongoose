@@ -25,6 +25,10 @@ export function Prop(options?: PropOptions): PropertyDecorator {
     if (!options.type && !Array.isArray(options) && !isRawDefinition) {
       const type = Reflect.getMetadata(TYPE_METADATA_KEY, target, propertyKey);
 
+      if (Object.getPrototypeOf(options) === Object.prototype) {
+        // The same options object can be passed to several properties.
+        options = { ...options } as mongoose.SchemaTypeOptions<unknown>;
+      }
       if (type === Array) {
         options.type = [];
       } else if (type && type !== Object) {
