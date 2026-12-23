@@ -404,4 +404,19 @@ describe('DefinitionsFactory', () => {
       'Unsupported syntax: Class constructor "ChildClass" cannot be invoked without \'new\'. Make sure to wrap your class reference in an arrow function (for example, "ref: () => ChildClass").',
     );
   });
+
+  it('should throw the same error for a minified class', () => {
+    // Formatters add a space after "class", minifiers do not
+    const MinifiedClass = new Function('return class{}')();
+
+    @Schema()
+    class RefToMinifiedClass {
+      @Prop({ type: mongoose.Schema.Types.ObjectId, ref: MinifiedClass })
+      child: unknown;
+    }
+
+    expect(() => DefinitionsFactory.createForClass(RefToMinifiedClass)).toThrow(
+      'Unsupported syntax: Class constructor',
+    );
+  });
 });

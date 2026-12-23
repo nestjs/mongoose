@@ -174,7 +174,7 @@ export class DefinitionsFactory {
   }
 
   private static isClass(type: Function) {
-    return /^class\s/.test(Function.prototype.toString.call(type));
+    return /^class[\s{]/.test(Function.prototype.toString.call(type));
   }
 
   private static isPrimitive(type: Function) {
