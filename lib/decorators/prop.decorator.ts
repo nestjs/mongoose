@@ -17,9 +17,9 @@ export type PropOptions<T = any> =
  * 
  * @publicApi
  */
-export function Prop(options?: PropOptions): PropertyDecorator {
+export function Prop(propOptions?: PropOptions): PropertyDecorator {
   return (target: object, propertyKey: string | symbol) => {
-    options = (options || {}) as mongoose.SchemaTypeOptions<unknown>;
+    let options = (propOptions || {}) as mongoose.SchemaTypeOptions<unknown>;
 
     const isRawDefinition = options[RAW_OBJECT_DEFINITION];
     if (!options.type && !Array.isArray(options) && !isRawDefinition) {
