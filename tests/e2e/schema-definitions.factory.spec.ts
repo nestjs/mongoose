@@ -361,4 +361,62 @@ describe('DefinitionsFactory', () => {
       );
     }
   });
+
+  it('should leave a dynamic ref that reads the document for Mongoose to call', () => {
+    const byArgument = (doc: { kind: string }) => doc.kind;
+    const byContext = function (this: mongoose.Document) {
+      return this.get('kind');
+    };
+
+    @Schema()
+    class DynamicRefClass {
+      @Prop()
+      kind: string;
+
+      @Prop({ type: mongoose.Schema.Types.ObjectId, ref: byArgument })
+      target: mongoose.Types.ObjectId;
+
+      @Prop({
+        type: [{ type: mongoose.Schema.Types.ObjectId, ref: byContext }],
+      })
+      targets: mongoose.Types.ObjectId[];
+    }
+
+    expect(DefinitionsFactory.createForClass(DynamicRefClass)).toEqual({
+      kind: { type: String },
+      target: { type: mongoose.Schema.Types.ObjectId, ref: byArgument },
+      targets: {
+        type: [{ type: mongoose.Schema.Types.ObjectId, ref: byContext }],
+      },
+    });
+  });
+
+  it('should throw an error when a class is passed as a ref without an arrow function', () => {
+    @Schema()
+    class RefWithoutArrowFunction {
+      @Prop({ type: mongoose.Schema.Types.ObjectId, ref: ChildClass })
+      child: ChildClass;
+    }
+
+    expect(() =>
+      DefinitionsFactory.createForClass(RefWithoutArrowFunction),
+    ).toThrow(
+      'Unsupported syntax: Class constructor "ChildClass" cannot be invoked without \'new\'. Make sure to wrap your class reference in an arrow function (for example, "ref: () => ChildClass").',
+    );
+  });
+
+  it('should throw the same error for a minified class', () => {
+    // Formatters add a space after "class", minifiers do not
+    const MinifiedClass = new Function('return class{}')();
+
+    @Schema()
+    class RefToMinifiedClass {
+      @Prop({ type: mongoose.Schema.Types.ObjectId, ref: MinifiedClass })
+      child: unknown;
+    }
+
+    expect(() => DefinitionsFactory.createForClass(RefToMinifiedClass)).toThrow(
+      'Unsupported syntax: Class constructor',
+    );
+  });
 });

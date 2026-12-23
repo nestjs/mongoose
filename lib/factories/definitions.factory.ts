@@ -59,10 +59,9 @@ export class DefinitionsFactory {
       } else if (this.isMongooseSchemaType(optionsOrType)) {
         return optionsOrType;
       }
-      const isClass = /^class\s/.test(
-        Function.prototype.toString.call(optionsOrType),
-      );
-      optionsOrType = isClass ? optionsOrType : optionsOrType();
+      optionsOrType = this.isClass(optionsOrType)
+        ? optionsOrType
+        : optionsOrType();
 
       const schemaDefinition = this.createForClass(
         optionsOrType as Type<unknown>,
@@ -155,6 +154,11 @@ export class DefinitionsFactory {
         optionsOrType.ref = optionsOrType.ref;
       } catch (err) {
         if (err instanceof TypeError) {
+          if (!this.isClass(optionsOrType.ref as Function)) {
+            // A dynamic ref, such as `ref: (doc) => doc.kind`, needs the
+            // document that Mongoose calls it with when populating.
+            return;
+          }
           const refClassName = (optionsOrType.ref as Function)?.name;
           throw new Error(
             `Unsupported syntax: Class constructor "${refClassName}" cannot be invoked without 'new'. Make sure to wrap your class reference in an arrow function (for example, "ref: () => ${refClassName}").`,
@@ -167,6 +171,10 @@ export class DefinitionsFactory {
         this.inspectRef(optionsOrType.type[0]);
       }
     }
+  }
+
+  private static isClass(type: Function) {
+    return /^class[\s{]/.test(Function.prototype.toString.call(type));
   }
 
   private static isPrimitive(type: Function) {
