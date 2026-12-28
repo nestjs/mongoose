@@ -347,6 +347,63 @@ describe('DefinitionsFactory', () => {
     expect(schema.path('labels.$').instance).toBe('String');
   });
 
+  it('should resolve a class with a "type" property used as the type of a property', () => {
+    @Schema()
+    class TypedChildClass {
+      @Prop()
+      type: string;
+
+      @Prop()
+      amount: number;
+    }
+
+    @Schema()
+    class HostClass {
+      @Prop()
+      child: TypedChildClass;
+
+      @Prop({ type: TypedChildClass, required: true })
+      requiredChild: TypedChildClass;
+    }
+
+    const schema = new mongoose.Schema(
+      DefinitionsFactory.createForClass(HostClass),
+    );
+
+    expect(schema.path('child').instance).toBe('Embedded');
+    expect(schema.path('child').schema!.path('type').instance).toBe('String');
+    expect(schema.path('child').schema!.path('amount').instance).toBe('Number');
+    expect(schema.path('requiredChild').instance).toBe('Embedded');
+    expect(schema.path('requiredChild').isRequired).toBe(true);
+  });
+
+  it('should keep nested paths when a class with a "type" property is passed to @Prop() directly', () => {
+    @Schema()
+    class TypedChildClass {
+      @Prop()
+      type: string;
+
+      @Prop()
+      amount: number;
+    }
+
+    @Schema()
+    class HostClass {
+      @Prop(TypedChildClass)
+      child: TypedChildClass;
+    }
+
+    const schema = new mongoose.Schema(
+      DefinitionsFactory.createForClass(HostClass),
+    );
+
+    expect(Object.keys(schema.paths)).toEqual([
+      'child.type',
+      'child.amount',
+      '_id',
+    ]);
+  });
+
   it('should throw an error when type is ambiguous', () => {
     try {
       class AmbiguousField {

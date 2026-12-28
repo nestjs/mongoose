@@ -87,7 +87,13 @@ export class DefinitionsFactory {
       (Array.isArray(optionsOrType.type) &&
         typeof optionsOrType.type[0] === 'function')
     ) {
-      optionsOrType.type = this.inspectTypeDefinition(optionsOrType.type);
+      const type = this.inspectTypeDefinition(optionsOrType.type);
+      // Mongoose reads a plain object that has a "type" key as the options
+      // of a single type, so a class with a "type" property needs a schema.
+      optionsOrType.type =
+        'type' in type && !(type instanceof mongoose.Schema)
+          ? new mongoose.Schema(type as mongoose.SchemaDefinition)
+          : type;
       if (optionsOrType.of) {
         optionsOrType.of = this.inspectNestedType(optionsOrType.of) as any;
       }
