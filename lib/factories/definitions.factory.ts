@@ -3,6 +3,7 @@ import * as mongoose from 'mongoose';
 import { PropOptions } from '../decorators/index.js';
 import { TypeMetadataStorage } from '../storages/type-metadata.storage.js';
 import { isUndefined } from '../utils/shared.utils.js';
+import { VirtualsFactory } from './virtuals.factory.js';
 
 const BUILT_IN_TYPES: Function[] = [
   Boolean,
@@ -59,9 +60,7 @@ export class DefinitionsFactory {
       } else if (this.isMongooseSchemaType(optionsOrType)) {
         return optionsOrType;
       }
-      optionsOrType = this.isClass(optionsOrType)
-        ? optionsOrType
-        : optionsOrType();
+      optionsOrType = this.resolveClass(optionsOrType);
 
       const schemaDefinition = this.createForClass(
         optionsOrType as Type<unknown>,
@@ -76,10 +75,11 @@ export class DefinitionsFactory {
          * @ref https://mongoosejs.com/docs/subdocs.html
          **/
 
-        return new mongoose.Schema(
+        return this.createNestedSchema(
+          optionsOrType as Type<unknown>,
           schemaDefinition,
           schemaMetadata.options,
-        ) as mongoose.Schema;
+        );
       }
       return schemaDefinition;
     } else if (
@@ -92,7 +92,10 @@ export class DefinitionsFactory {
       // of a single type, so a class with a "type" property needs a schema.
       optionsOrType.type =
         'type' in type && !(type instanceof mongoose.Schema)
-          ? new mongoose.Schema(type as mongoose.SchemaDefinition)
+          ? this.createNestedSchema(
+              this.resolveClass(optionsOrType.type as Function),
+              type as mongoose.SchemaDefinition,
+            )
           : type;
       if (optionsOrType.of) {
         optionsOrType.of = this.inspectNestedType(optionsOrType.of) as any;
@@ -128,7 +131,10 @@ export class DefinitionsFactory {
       // key (a class with a "type" property) as the options of a single type.
       return definition instanceof mongoose.Schema
         ? definition
-        : new mongoose.Schema(definition as mongoose.SchemaDefinition);
+        : this.createNestedSchema(
+            of as Type<unknown>,
+            definition as mongoose.SchemaDefinition,
+          );
     }
     if (Array.isArray(of)) {
       return of.map((item) => this.inspectNestedType(item));
@@ -143,6 +149,16 @@ export class DefinitionsFactory {
       }
     }
     return of;
+  }
+
+  private static createNestedSchema(
+    target: Type<unknown>,
+    definition: mongoose.SchemaDefinition,
+    options?: mongoose.SchemaOptions,
+  ): mongoose.Schema {
+    const schema = new mongoose.Schema(definition, options) as mongoose.Schema;
+    VirtualsFactory.inspect(target, schema);
+    return schema;
   }
 
   private static inspectRef(
@@ -177,6 +193,13 @@ export class DefinitionsFactory {
         this.inspectRef(optionsOrType.type[0]);
       }
     }
+  }
+
+  /**
+   * A class can be passed as is or wrapped in a function (`() => ChildClass`).
+   */
+  private static resolveClass(type: Function): Type<unknown> {
+    return this.isClass(type) ? (type as Type<unknown>) : type();
   }
 
   private static isClass(type: Function) {
