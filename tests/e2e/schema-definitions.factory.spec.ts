@@ -404,6 +404,31 @@ describe('DefinitionsFactory', () => {
     ]);
   });
 
+  it('should not change the type of other properties when a constructor is passed to @Prop() directly', () => {
+    @Schema()
+    class HostClass {
+      @Prop(String)
+      name: string;
+
+      @Prop()
+      title: string;
+
+      @Prop({ type: [{ type: String }] })
+      tags: string[];
+    }
+
+    const schema = new mongoose.Schema(
+      DefinitionsFactory.createForClass(HostClass),
+    );
+
+    expect(schema.path('name').instance).toBe('String');
+    expect(schema.path('title').instance).toBe('String');
+    expect(schema.path('tags')).not.toBeInstanceOf(
+      mongoose.Schema.Types.DocumentArray,
+    );
+    expect(String).not.toHaveProperty('type');
+  });
+
   it('should throw an error when type is ambiguous', () => {
     try {
       class AmbiguousField {
