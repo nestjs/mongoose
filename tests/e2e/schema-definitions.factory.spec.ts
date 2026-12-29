@@ -427,6 +427,43 @@ describe('DefinitionsFactory', () => {
     expect(schema.path('labels.$').instance).toBe('String');
   });
 
+  it('should resolve an array returned by a type function', () => {
+    @Schema()
+    class ArrayHostClass {
+      @Prop({ type: () => [ChildClass] })
+      children: ChildClass[];
+
+      @Prop({ type: () => [{ type: ChildClass, required: true }] })
+      requiredChildren: ChildClass[];
+
+      @Prop({ type: () => [[ChildClass]] })
+      matrix: ChildClass[][];
+
+      @Prop({
+        type: () => [
+          { type: mongoose.Schema.Types.ObjectId, ref: () => RefClass },
+        ],
+      })
+      refs: RefClass[];
+
+      @Prop({ type: () => [String] })
+      labels: string[];
+    }
+
+    const schema = new mongoose.Schema(
+      DefinitionsFactory.createForClass(ArrayHostClass),
+    );
+
+    for (const path of ['children', 'requiredChildren', 'matrix.$']) {
+      expect(schema.path(path).instance).toBe('Array');
+      expect(schema.path(path).schema!.path('id').instance).toBe('Number');
+      expect(schema.path(path).schema!.path('name').instance).toBe('String');
+    }
+    expect(schema.path('refs.$').instance).toBe('ObjectId');
+    expect(schema.path('refs.$').options.ref).toBe('RefClass');
+    expect(schema.path('labels.$').instance).toBe('String');
+  });
+
   it('should resolve a class with a "type" property used as the type of a property', () => {
     @Schema()
     class TypedChildClass {
