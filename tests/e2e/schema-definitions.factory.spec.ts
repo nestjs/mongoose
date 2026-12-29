@@ -5,6 +5,7 @@ import {
   Prop,
   raw,
   Schema,
+  Virtual,
 } from '../../lib/index.js';
 
 @Schema()
@@ -266,6 +267,85 @@ describe('DefinitionsFactory', () => {
     expect(schema.path('children.$*').schema!.path('amount').instance).toBe(
       'Number',
     );
+  });
+
+  it('should add the virtuals of a class that becomes a nested schema', () => {
+    @Schema({ _id: false })
+    class PersonClass {
+      @Prop()
+      firstName: string;
+
+      @Prop()
+      lastName: string;
+
+      @Virtual({
+        get(this: PersonClass) {
+          return `${this.firstName} ${this.lastName}`;
+        },
+      })
+      fullName: string;
+    }
+
+    @Schema()
+    class TagClass {
+      @Prop()
+      name: string;
+
+      @Virtual({
+        get(this: TagClass) {
+          return `#${this.name}`;
+        },
+      })
+      label: string;
+    }
+
+    @Schema()
+    class ContactClass {
+      @Prop()
+      type: string;
+
+      @Prop()
+      value: string;
+
+      @Virtual({
+        get(this: ContactClass) {
+          return `${this.type}: ${this.value}`;
+        },
+      })
+      summary: string;
+    }
+
+    @Schema()
+    class HostClass {
+      @Prop()
+      author: PersonClass;
+
+      @Prop()
+      contact: ContactClass;
+
+      @Prop([PersonClass])
+      editors: PersonClass[];
+
+      @Prop({ type: Map, of: TagClass })
+      tags: Map<string, TagClass>;
+    }
+
+    const HostModel = mongoose.model(
+      'NestedVirtualsHost',
+      new mongoose.Schema(DefinitionsFactory.createForClass(HostClass)),
+    );
+    const person = { firstName: 'Ada', lastName: 'Lovelace' };
+    const host = new HostModel({
+      author: person,
+      contact: { type: 'email', value: 'a@b.c' },
+      editors: [person],
+      tags: { main: { name: 'math' } },
+    }) as unknown as HostClass;
+
+    expect(host.author.fullName).toBe('Ada Lovelace');
+    expect(host.contact.summary).toBe('email: a@b.c');
+    expect(host.editors[0].fullName).toBe('Ada Lovelace');
+    expect(host.tags.get('main')!.label).toBe('#math');
   });
 
   it('should leave the "of" option of a map as is when it is not a schema class', () => {
