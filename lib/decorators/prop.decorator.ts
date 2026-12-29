@@ -22,7 +22,15 @@ export function Prop(options?: PropOptions): PropertyDecorator {
     options = (options || {}) as mongoose.SchemaTypeOptions<unknown>;
 
     const isRawDefinition = options[RAW_OBJECT_DEFINITION];
-    if (!options.type && !Array.isArray(options) && !isRawDefinition) {
+    // A type passed directly, as in `@Prop(String)`, needs no "type" option.
+    // Setting it would write to the global `String` that all properties share.
+    const isTypeReference = typeof options === 'function';
+    if (
+      !options.type &&
+      !Array.isArray(options) &&
+      !isRawDefinition &&
+      !isTypeReference
+    ) {
       const type = Reflect.getMetadata(TYPE_METADATA_KEY, target, propertyKey);
 
       if (type === Array) {
