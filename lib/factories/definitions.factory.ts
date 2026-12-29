@@ -214,7 +214,6 @@ export class DefinitionsFactory {
     if (!type || !type.prototype) {
       return false;
     }
-    const prototype = Object.getPrototypeOf(type.prototype);
-    return prototype && prototype.constructor === mongoose.SchemaType;
+    return type.prototype instanceof mongoose.SchemaType;
   }
 }

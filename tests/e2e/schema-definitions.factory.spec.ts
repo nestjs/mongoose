@@ -509,6 +509,41 @@ describe('DefinitionsFactory', () => {
     expect(String).not.toHaveProperty('type');
   });
 
+  it('should keep a custom schema type that extends a built-in one', () => {
+    class UpperCase extends mongoose.Schema.Types.String {
+      static schemaName = 'UpperCase' as any;
+
+      cast(value: unknown) {
+        return String(value).toUpperCase() as any;
+      }
+    }
+    const schemaTypes = mongoose.Schema.Types as Record<string, any>;
+    schemaTypes.UpperCase = UpperCase;
+
+    try {
+      @Schema()
+      class HostClass {
+        @Prop({ type: UpperCase })
+        code: string;
+
+        @Prop({ type: [UpperCase] })
+        codes: string[];
+      }
+
+      const definition = DefinitionsFactory.createForClass(HostClass);
+      expect(definition).toEqual({
+        code: { type: UpperCase },
+        codes: { type: [UpperCase] },
+      });
+
+      const schema = new mongoose.Schema(definition);
+      expect(schema.path('code')).toBeInstanceOf(UpperCase);
+      expect(schema.path('code').cast('kr')).toBe('KR');
+    } finally {
+      delete schemaTypes.UpperCase;
+    }
+  });
+
   it('should throw an error when type is ambiguous', () => {
     try {
       class AmbiguousField {
