@@ -22,9 +22,11 @@ export function Prop(options?: PropOptions): PropertyDecorator {
     options = (options || {}) as mongoose.SchemaTypeOptions<unknown>;
 
     const isRawDefinition = options[RAW_OBJECT_DEFINITION];
-    // A type passed directly, as in `@Prop(String)`, needs no "type" option.
-    // Setting it would write to the global `String` that all properties share.
-    const isTypeReference = typeof options === 'function';
+    // A type passed directly, as in `@Prop(String)` or `@Prop(CatSchema)`, needs
+    // no "type" option. Setting it would write to the global `String` or to the
+    // schema, and Mongoose reads a schema with a "type" key as a `Mixed` type.
+    const isTypeReference =
+      typeof options === 'function' || options instanceof mongoose.Schema;
     if (
       !options.type &&
       !Array.isArray(options) &&

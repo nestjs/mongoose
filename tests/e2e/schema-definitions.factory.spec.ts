@@ -5,6 +5,7 @@ import {
   Prop,
   raw,
   Schema,
+  SchemaFactory,
   Virtual,
 } from '../../lib/index.js';
 
@@ -544,6 +545,43 @@ describe('DefinitionsFactory', () => {
       mongoose.Schema.Types.DocumentArray,
     );
     expect(String).not.toHaveProperty('type');
+  });
+
+  it('should define a subdocument when a schema is passed to @Prop() directly', () => {
+    @Schema()
+    class NameClass {
+      @Prop({ required: true })
+      first: string;
+
+      @Prop()
+      age: number;
+    }
+    const NameSchema = SchemaFactory.createForClass(NameClass);
+
+    @Schema()
+    class HostClass {
+      @Prop(NameSchema)
+      name: NameClass;
+
+      @Prop({ type: NameSchema })
+      alias: NameClass;
+
+      @Prop(new mongoose.Schema({ first: String }))
+      nullable: NameClass | null;
+    }
+
+    const schema = new mongoose.Schema(
+      DefinitionsFactory.createForClass(HostClass),
+    );
+
+    for (const path of ['name', 'alias', 'nullable']) {
+      expect(schema.path(path)).toBeInstanceOf(
+        mongoose.Schema.Types.Subdocument,
+      );
+    }
+    expect(schema.path('name.first').options.required).toBe(true);
+    expect(schema.path('name.age').instance).toBe('Number');
+    expect(NameSchema).not.toHaveProperty('type');
   });
 
   it('should throw an error when type is ambiguous', () => {
