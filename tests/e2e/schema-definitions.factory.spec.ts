@@ -464,6 +464,46 @@ describe('DefinitionsFactory', () => {
     expect(schema.path('labels.$').instance).toBe('String');
   });
 
+  it('should read a class that refers to itself', () => {
+    @Schema()
+    class CommentClass {
+      @Prop()
+      text: string;
+
+      @Prop({ type: () => CommentClass })
+      parent: CommentClass;
+
+      @Prop({ type: () => [CommentClass] })
+      replies: CommentClass[];
+    }
+
+    const schema = new mongoose.Schema(
+      DefinitionsFactory.createForClass(CommentClass),
+    );
+
+    expect(schema.path('text').instance).toBe('String');
+    expect(schema.path('parent').instance).toBe('Mixed');
+    expect(schema.path('replies').instance).toBe('Array');
+    expect(schema.path('replies.$').instance).toBe('Mixed');
+  });
+
+  it('should report a missing value of a required "Array" property', async () => {
+    @Schema()
+    class GalleryClass {
+      @Prop({ type: Array, required: true })
+      images: unknown[];
+    }
+
+    const GalleryModel = mongoose.model(
+      GalleryClass.name,
+      new mongoose.Schema(DefinitionsFactory.createForClass(GalleryClass)),
+    );
+
+    await expect(new GalleryModel({}).validate()).rejects.toThrow(
+      'Path `images` is required.',
+    );
+  });
+
   it('should resolve a class with a "type" property used as the type of a property', () => {
     @Schema()
     class TypedChildClass {

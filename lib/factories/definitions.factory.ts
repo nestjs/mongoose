@@ -16,12 +16,25 @@ const BUILT_IN_TYPES: Function[] = [
 ];
 
 export class DefinitionsFactory {
+  private static readonly classesInProgress = new Set<unknown>();
+
   static createForClass(target: Type<unknown>): mongoose.SchemaDefinition {
     if (!target) {
       throw new Error(
         `Target class "${target}" passed in to the "DefinitionsFactory#createForClass()" method is "undefined".`,
       );
     }
+    this.classesInProgress.add(target);
+    try {
+      return this.readDefinition(target);
+    } finally {
+      this.classesInProgress.delete(target);
+    }
+  }
+
+  private static readDefinition(
+    target: Type<unknown>,
+  ): mongoose.SchemaDefinition {
     let schemaDefinition: mongoose.SchemaDefinition = {};
     let parent: Function = target;
 
@@ -60,11 +73,15 @@ export class DefinitionsFactory {
       } else if (this.isMongooseSchemaType(optionsOrType)) {
         return optionsOrType;
       }
+      const isArrayConstructor = optionsOrType === Array;
       optionsOrType = this.resolveClass(optionsOrType);
-      if (Array.isArray(optionsOrType)) {
+      if (Array.isArray(optionsOrType) && !isArrayConstructor) {
         const options = { type: optionsOrType };
         this.inspectTypeDefinition(options);
         return options.type as [PropOptions];
+      }
+      if (this.classesInProgress.has(optionsOrType)) {
+        return mongoose.Schema.Types.Mixed;
       }
 
       const schemaDefinition = this.createForClass(
