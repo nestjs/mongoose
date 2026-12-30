@@ -427,7 +427,7 @@ describe('DefinitionsFactory', () => {
     expect(schema.path('labels.$').instance).toBe('String');
   });
 
-  it('should resolve an array returned by a type function', () => {
+  it('should read an array returned by a type function', () => {
     @Schema()
     class ArrayHostClass {
       @Prop({ type: () => [ChildClass] })
