@@ -584,6 +584,36 @@ describe('DefinitionsFactory', () => {
     expect(NameSchema).not.toHaveProperty('type');
   });
 
+  it('should define many subdocuments when a schema is passed to @Prop() of an array or a map', () => {
+    const CatSchema = new mongoose.Schema({ name: String });
+
+    @Schema()
+    class HostClass {
+      @Prop(CatSchema)
+      cats: { name: string }[];
+
+      @Prop(CatSchema)
+      kittens: mongoose.Types.DocumentArray<{ name: string }>;
+
+      @Prop(CatSchema)
+      catsByName: Map<string, { name: string }>;
+    }
+
+    const schema = new mongoose.Schema(
+      DefinitionsFactory.createForClass(HostClass),
+    );
+
+    for (const path of ['cats', 'kittens']) {
+      expect(schema.path(path)).toBeInstanceOf(
+        mongoose.Schema.Types.DocumentArray,
+      );
+    }
+    expect(schema.path('catsByName').instance).toBe('Map');
+    expect(schema.path('catsByName.$*')).toBeInstanceOf(
+      mongoose.Schema.Types.Subdocument,
+    );
+  });
+
   it('should throw an error when type is ambiguous', () => {
     try {
       class AmbiguousField {
