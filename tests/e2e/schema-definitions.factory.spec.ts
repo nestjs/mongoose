@@ -5,6 +5,7 @@ import {
   Prop,
   raw,
   Schema,
+  SchemaFactory,
   Virtual,
 } from '../../lib/index.js';
 
@@ -507,6 +508,73 @@ describe('DefinitionsFactory', () => {
       mongoose.Schema.Types.DocumentArray,
     );
     expect(String).not.toHaveProperty('type');
+  });
+
+  it('should define a subdocument when a schema is passed to @Prop() directly', () => {
+    @Schema()
+    class NameClass {
+      @Prop({ required: true })
+      first: string;
+
+      @Prop()
+      age: number;
+    }
+    const NameSchema = SchemaFactory.createForClass(NameClass);
+
+    @Schema()
+    class HostClass {
+      @Prop(NameSchema)
+      name: NameClass;
+
+      @Prop({ type: NameSchema })
+      alias: NameClass;
+
+      @Prop(new mongoose.Schema({ first: String }))
+      nullable: NameClass | null;
+    }
+
+    const schema = new mongoose.Schema(
+      DefinitionsFactory.createForClass(HostClass),
+    );
+
+    for (const path of ['name', 'alias', 'nullable']) {
+      expect(schema.path(path)).toBeInstanceOf(
+        mongoose.Schema.Types.Subdocument,
+      );
+    }
+    expect(schema.path('name.first').options.required).toBe(true);
+    expect(schema.path('name.age').instance).toBe('Number');
+    expect(NameSchema).not.toHaveProperty('type');
+  });
+
+  it('should define many subdocuments when a schema is passed to @Prop() of an array or a map', () => {
+    const CatSchema = new mongoose.Schema({ name: String });
+
+    @Schema()
+    class HostClass {
+      @Prop(CatSchema)
+      cats: { name: string }[];
+
+      @Prop(CatSchema)
+      kittens: mongoose.Types.DocumentArray<{ name: string }>;
+
+      @Prop(CatSchema)
+      catsByName: Map<string, { name: string }>;
+    }
+
+    const schema = new mongoose.Schema(
+      DefinitionsFactory.createForClass(HostClass),
+    );
+
+    for (const path of ['cats', 'kittens']) {
+      expect(schema.path(path)).toBeInstanceOf(
+        mongoose.Schema.Types.DocumentArray,
+      );
+    }
+    expect(schema.path('catsByName').instance).toBe('Map');
+    expect(schema.path('catsByName.$*')).toBeInstanceOf(
+      mongoose.Schema.Types.Subdocument,
+    );
   });
 
   it('should throw an error when type is ambiguous', () => {
