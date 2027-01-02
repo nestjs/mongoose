@@ -61,11 +61,6 @@ export class DefinitionsFactory {
         return optionsOrType;
       }
       optionsOrType = this.resolveClass(optionsOrType);
-      if (Array.isArray(optionsOrType)) {
-        const options = { type: optionsOrType };
-        this.inspectTypeDefinition(options);
-        return options.type as [PropOptions];
-      }
 
       const schemaDefinition = this.createForClass(
         optionsOrType as Type<unknown>,
